@@ -1,0 +1,357 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MatchCut Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101114;color:#eeeef1;font:14px Arial,sans-serif;--a:#c0fb65;--b:#303136}header,footer,.row,nav{display:flex;align-items:center;gap:10px}header{padding:15px 3%;border-bottom:1px solid var(--b);background:#191a1e}strong{font-size:21px;letter-spacing:-1px}strong span,small{color:#989aa4;font-weight:400}i{width:26px;height:24px;transform:skew(-22deg);background:linear-gradient(90deg,var(--a) 42%,transparent 42% 58%,var(--a) 58%);margin-right:5px}.push{margin-left:auto}button,select{cursor:pointer;background:#26272d;color:inherit;border:1px solid #393a41;border-radius:8px;font:inherit;padding:10px 14px}button:hover{border-color:var(--a)}.green{background:var(--a);color:#171a11;font-weight:bold;border-color:transparent}main{display:grid;grid-template-columns:1fr 310px;min-height:560px;height:calc(100dvh - 244px)}section{min-width:0;display:flex;flex-direction:column;background:radial-gradient(#27282d .85px,transparent 1px) 0 0/17px 17px}nav{justify-content:center;padding:16px 0;gap:3px}nav button{background:#1d1e23;color:#a8a9b0;border:0}.active{background:#36383b;color:var(--a);border-color:#94c553}#stage{flex:1;min-height:0;display:grid;place-items:center;position:relative}canvas{position:absolute;touch-action:none;box-shadow:0 10px 36px #0007;cursor:crosshair}#hint{text-align:center;padding:15px;color:#b1b2bc;font-size:13px}aside,article{background:#191a1e;padding:22px;border:1px solid var(--b)}aside{overflow:auto}h3{margin:0 0 16px;font-size:16px}hr{border:0;border-top:1px solid var(--b);margin:20px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.grid button{font-size:13px;padding:10px 4px}.grid b{display:block;font:26px Arial;margin-bottom:4px}label{display:flex;align-items:center;justify-content:space-between;margin:14px 0;color:#c5c6cf}input{accent-color:var(--a);max-width:125px}select{padding:6px}article{padding:15px 3%}footer{margin-bottom:13px}#strip{display:flex;gap:11px;overflow:auto;padding-bottom:5px}#strip button{min-width:86px;height:92px;background-size:cover;background-position:center;position:relative;border:2px solid #414248}#strip .active{border-color:var(--a)}em{position:absolute;left:4px;bottom:4px;font:12px monospace;background:#101114cc;padding:3px 6px;border-radius:4px}footer button{padding:6px 12px}small{font-size:13px}#status{color:var(--a)}@media(max-width:760px){main{display:flex;height:auto;flex-direction:column}section{height:65vh}header,footer{flex-wrap:wrap}strong{font-size:17px}strong span,footer small{display:none}header button,nav button{padding:8px;font-size:12px}aside{order:2}article{position:relative}#hint{padding:10px}}
+#strip button[draggable=true]{cursor:grab}#strip button.target{outline:3px dashed var(--a);outline-offset:-5px}footer{flex-wrap:wrap}#stopBtn:enabled{background:#ff8585;color:#201213}button:disabled{opacity:.5;cursor:default}#stage{overflow:hidden}aside p{font-size:13px;line-height:1.45;color:#bec1ca}#zoom{min-width:80px}#strip button.reference em{background:#c0fb65;color:#151515}#editor{max-width:none;max-height:none}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1;min-height:0;gap:2px}.pane{display:flex;flex-direction:column;min-height:0;min-width:0}.pane+.pane{border-left:1px solid var(--b)}.pane strong{text-align:center;padding:14px 0;font-size:14px}.pane+.pane strong{color:var(--a)}.output{position:relative;flex:1;min-height:0;margin:0 8px}#result{inset:0;width:100%;height:100%;object-fit:contain;cursor:default;box-shadow:none}@media(max-width:760px){section{height:clamp(300px,85vw,540px)}}</style>
+<header><i></i><strong>MatchCut <span>Studio</span></strong><button class="push" onclick="photos.click()">＋ Импорт фото</button><button class="green" id="exp" onclick="run(true)">↓ Экспорт видео</button></header>
+<main><section><div class="pair"><div class="pane"><strong>Совмещение</strong><div id="stage"><canvas id="editor"></canvas></div></div><div class="pane"><strong>Результат</strong><div class="output"><canvas id="result"></canvas></div></div></div><div id="hint"></div></section>
+<aside><h3 id="refTitle"></h3><button id="assign" style="width:100%" onclick="assignReference()">★ Сделать эталоном</button>
+<p id="guide"></p>
+<div class="grid"><button onclick="idx=F.indexOf(reference);render()">К эталону</button><button id="undo" onclick="back()">↶ Ctrl+Z</button>
+<button id="reset" onclick="resetPoints()">Сброс точек</button><button id="prev" onclick="previous()">С предыдущего</button></div>
+<hr><h3>Многоугольник</h3>
+<label>Число вершин<input id="sides" type="number" min="3" max="64" value="4" style="width:72px;background:#28292e;color:white;border:1px solid #444;border-radius:6px;padding:7px"></label>
+<button onclick="polygon()" style="width:100%">Создать по центру</button>
+<label>Замкнуть контур<input id="closeLine" type="checkbox" onchange="draw()"></label><hr><h3>Масштаб</h3><div class="row"><button onclick="zoomAt(.8)">−</button><button id="zoom" onclick="homeView()" title="Вернуть исходный масштаб">100%</button><button onclick="zoomAt(1.25)">＋</button></div>
+<p>Колесо — масштаб. Перетаскивай фото правой кнопкой мыши.</p>
+<hr><label>Метод<select id="method" onchange="draw()"><option>Перспектива</option><option>По точкам</option><option>Без деформации</option></select></label>
+<label>Эталон поверх фото<input id="ghost" type="range" min="0" max="90" value="0" oninput="draw()"></label>
+<button onclick="png()">↓ Кадр PNG</button><hr><h3>Видео</h3><label>Формат<select id="ratio" onchange="resizeAll()"><option value="1440">3:4</option><option value="1920">9:16</option><option value="1080">1:1</option><option value="608">16:9</option></select></label>
+<label>Секунд на фото<select id="time"><option>0.1</option><option>0.2</option><option selected>0.5</option><option>1</option><option>2</option></select></label><small id="status"></small></aside></main>
+<article><footer><button class="green" id="play" onclick="run(false)">▶ Пуск</button><button id="stopBtn" disabled onclick="stopPlayback()">■ Стоп</button><b id="counter"></b><small id="info"></small><button class="push" title="Переместить влево" onclick="move(-1)">←</button><button title="Переместить вправо" onclick="move(1)">→</button><button onclick="removeFrame()">Удалить</button></footer><div id="strip"></div></article>
+<input hidden id="photos" multiple type="file" accept="image/*"><script src="opencv.js"></script>
+<script>
+const $=id=>document.getElementById(id),C=$('editor'),ctx=C.getContext('2d'),copy=structuredClone.bind(window),W=1080,pi=Math.PI
+const photos=$("photos");let reference=null,H=1440,F=[],idx=0,T=[],m=1,demo=true,drag=null,historyList=[],playing=false
+function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function sample(k){
+let c=canvas(810,1080),g=c.getContext('2d'),color=['#ff582e','#9fd3f6','#efc735','#ea8bad','#64c79d','#c3a2f4'][k]
+g.fillStyle=['#a59a89','#605955','#bda98a','#999084','#75685e','#bda89a'][k];g.fillRect(0,0,810,1080)
+g.translate(405,540);g.rotate(-.16+k*.06);g.shadowColor='#0009';g.shadowBlur=28;g.shadowOffsetY=18;g.fillStyle=color;g.fillRect(-365,-365,730,730);g.shadowColor='transparent'
+g.fillStyle='#191921';g.font='900 62px Arial';g.fillText(['STEREO','ECHO','MONO','WAVES','DUSK','ORBIT'][k],-340,-296);g.font='bold 20px monospace';g.fillText('SIDE A   /   0'+(k+1),150,-312);g.fillRect(-340,305,680,3);g.fillText('LONG PLAY     33 ⅓ RPM                         MC—00'+k,-335,337)
+g.rotate(.16-k*.06)
+function disk(r,f){g.beginPath();g.arc(0,0,r,0,pi*2);g.fillStyle=f;g.fill()}
+let grad=g.createConicGradient(k*.5,0,0);['#09090a','#45454a','#111115','#080809','#22222a','#080808','#535359','#111114','#080809','#29292c','#09090a'].forEach((v,i)=>grad.addColorStop(i/10,v))
+g.shadowColor='#000b';g.shadowBlur=14;g.shadowOffsetY=7;disk(284,grad);g.shadowColor='transparent'
+for(let r=112;r<283;r+=1.65){g.beginPath();g.arc(0,0,r,0,pi*2);g.strokeStyle=r%36<4?'#0009':'#ffffff21';g.lineWidth=.6;g.stroke()}
+disk(98,color);g.fillStyle='#151515';g.textAlign='center';g.font='900 28px Arial';g.fillText('FORM',0,-35);g.font='12px monospace';g.fillText('STUDIO   0'+k,0,48);disk(9,'#171719')
+let im=g.getImageData(0,0,810,1080);for(let i=0;i<im.data.length;i+=4){let n=Math.random()*17-8;for(let j=0;j<3;j++)im.data[i+j]+=n}g.putImageData(im,0,0);return c}
+function frame(img){let c=canvas(W,H),s=Math.max(W/img.width,H/img.height);c.getContext('2d').drawImage(img,(W-img.width*s)/2,(H-img.height*s)/2,img.width*s,img.height*s);let thumb=canvas(120,120);thumb.getContext('2d').drawImage(c,0,0,120,120);return {img,c,p:copy(T),thumb:thumb.toDataURL('image/jpeg')}}
+let zoom=1,dx=0,dy=0,pan=null
+const stage=$('stage'),clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
+function resizeAll(){
+ const old=H;H=+$('ratio').value;C.height=H
+ const ri=F.indexOf(reference);F=F.map(f=>{
+ const {width:w,height:h}=f.img,r=Math.max(W/w,H/h)/Math.max(W/w,old/h)
+ return {...frame(f.img),p:f.p.map(([x,y])=>[clamp(W/2+(x-W/2)*r,0,W),clamp(H/2+(y-old/2)*r,0,H)])}
+ })
+ reference=F[ri];historyList=[];zoom=1;dx=dy=0;render()
+}
+function fit(){
+ let w=stage.clientWidth,h=stage.clientHeight,s=Math.max(.001,Math.min((w-16)/W,h/H))*(playing?1:zoom)
+ const x=Math.max(0,(W*s-w)/2),y=Math.max(0,(H*s-h)/2)
+ if(!playing){dx=clamp(dx,-x,x);dy=clamp(dy,-y,y)}
+ Object.assign(C.style,{width:W*s+'px',height:H*s+'px',left:((w-W*s)/2+(playing?0:dx))+'px',top:((h-H*s)/2+(playing?0:dy))+'px'})
+ $('zoom').textContent=Math.round(zoom*100)+'%'
+}
+function homeView(){zoom=1;dx=dy=0;draw()}
+function zoomAt(f,e){
+ if(playing||drag!==null||pan)return
+ const b=stage.getBoundingClientRect(),x=e?e.clientX-b.left-b.width/2:0,y=e?e.clientY-b.top-b.height/2:0
+ const next=clamp(zoom*f,1,12),r=next/zoom
+ dx=x+(dx-x)*r;dy=y+(dy-y)*r;zoom=next;draw()
+}
+stage.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.2:1/1.2,e)},{passive:false})
+new ResizeObserver(()=>playing?fit():draw()).observe(stage)
+const result=$('result'),outCtx=result.getContext('2d')
+let pending=false
+function prepareOutput(){
+ if(result.width!==W||result.height!==H){result.width=W;result.height=H}
+}
+function updateOutput(){
+ if(pending)return
+ pending=true
+ requestAnimationFrame(()=>{
+  pending=false
+  if(playing)return
+  prepareOutput()
+  const f=F[idx];let c
+  try{c=warp(f,drag!==null?3:1)}catch(e){$('hint').textContent=e.message;c=f.c}
+  outCtx.clearRect(0,0,W,H);outCtx.drawImage(c,0,0,W,H)
+  if(c!==f.c)c.width=0
+ })
+}
+function draw(){
+ const f=F[idx];if(!f||playing)return;fit()
+ T=reference.p
+ $('undo').disabled=!historyList.length
+ $('prev').disabled=!idx||!T.length
+ $('reset').disabled=!T.length
+ $('reset').textContent=f!==reference?'Как на эталоне':'Очистить все'
+ $('ghost').disabled=f===reference
+ $('guide').textContent=f!==reference?'Перемести номера на те же детали, что на эталоне.':'Выбери 4 угла объекта по порядку. Точки появятся на всех фото.'
+ $('hint').textContent=T.length<($('method').selectedIndex?3:4)?'Минимум точек на эталоне — '+($('method').selectedIndex?3:4)+' • Сейчас '+T.length:f!==reference?'Зелёные точки можно двигать.':'Эталон • Щелчок добавляет точку'
+ ctx.clearRect(0,0,W,H);ctx.drawImage(f.c,0,0)
+ updateOutput()
+ if(f!==reference){ctx.globalAlpha=$('ghost').value/100;ctx.drawImage(reference.c,0,0);ctx.globalAlpha=1}
+ const k=W/Math.max(1,C.getBoundingClientRect().width)
+ ctx.save();ctx.lineWidth=1.6*k
+ if(f.p.length>1){
+  ctx.save()
+  ctx.beginPath();ctx.moveTo(...f.p[0])
+  for(let i=1;i<f.p.length;i++)ctx.lineTo(...f.p[i])
+  if(f.p.length>2 && $('closeLine').checked)ctx.closePath()
+  ctx.lineJoin='round'
+  ctx.strokeStyle='#101114aa';ctx.lineWidth=4*k;ctx.stroke()
+  ctx.strokeStyle='#c0fb65';ctx.lineWidth=2*k;ctx.stroke()
+  ctx.restore()
+ }
+ f.p.forEach(([x,y],i)=>{
+ ctx.beginPath();ctx.arc(x,y,8*k,0,7);ctx.fillStyle='#c0fb65';ctx.fill();ctx.strokeStyle='#111';ctx.stroke()
+ ctx.fillStyle='#111';ctx.font='bold '+10*k+'px Arial';ctx.textAlign='center';ctx.fillText(i+1,x,y+4*k)
+ });ctx.restore()
+}
+function assignReference(){
+ if(playing||reference===F[idx])return
+ remember();reference=F[idx];render()
+}
+function render(){
+ if(!F.includes(reference))reference=F[0]
+ $('refTitle').textContent='Эталон · фото '+String(F.indexOf(reference)+1).padStart(2,'0')
+ $('assign').disabled=F[idx]===reference
+ let strip=$('strip');strip.replaceChildren();F.forEach((f,i)=>{let b=document.createElement('button');b.style.backgroundImage='url('+f.thumb+')';b.innerHTML='<em>'+String(i+1).padStart(2,'0')+'</em>';b.className=i===idx?'active':'';b.onclick=()=>{idx=i;render()};b.draggable=true
+b.title=f===reference?'Эталон':'Перетащи для смены порядка'
+if(f===reference){b.classList.toggle('reference',true);b.innerHTML=b.innerHTML.replace('<em>','<em>★ ')}
+b.ondragstart=e=>{if(playing)return e.preventDefault();e.dataTransfer.setData('application/x-matchcut',String(i));e.dataTransfer.effectAllowed='move'}
+b.ondragover=e=>{if(!playing&&e.dataTransfer.types.includes('application/x-matchcut')){e.preventDefault();b.classList.add('target')}}
+b.ondragleave=()=>b.classList.remove('target')
+b.ondrop=e=>{e.preventDefault();b.classList.remove('target');let src=e.dataTransfer.getData('application/x-matchcut');if(playing||!src||!F[+src])return;remember();F.splice(i,0,F.splice(+src,1)[0]);idx=i;render()}
+strip.append(b)});strip.children[idx].scrollIntoView({block:'nearest',inline:'nearest'});let b=document.createElement('button');b.textContent='＋';b.onclick=()=>photos.click();strip.append(b);$('counter').textContent='Кадр '+(idx+1)+' / '+F.length;$('info').textContent=(demo?'Демо • ':'')+W+' × '+H;draw()}
+function move(d){let j=idx+d;if(F[j]){remember();[F[idx],F[j]]=[F[j],F[idx]];idx=j;render()}}
+function removeFrame(){if(F.length>1){remember();F.splice(idx,1);idx=Math.min(idx,F.length-1);render()}}
+function resetPoints(){remember();if(F[idx]!==reference)F[idx].p=copy(T);else F.forEach(f=>f.p=[]);draw()}
+function previous(){if(idx){remember();F[idx].p=copy(F[idx-1].p);draw()}}
+function pos(e){let r=C.getBoundingClientRect();return [Math.max(0,Math.min(W,(e.clientX-r.left)*W/r.width)),Math.max(0,Math.min(H,(e.clientY-r.top)*H/r.height))]}
+function polygon(){
+ const n=Number($('sides').value)
+ if(!Number.isInteger(n)||n<3||n>64)return alert('Укажи целое число от 3 до 64.')
+ if(T.length&&!confirm('Заменить точки на всех фотографиях? Отменить можно через Ctrl+Z.'))return
+ remember()
+ const r=Math.min(W,H)*.34
+ const points=Array.from({length:n},(_,i)=>{
+ const a=2*Math.PI*i/n-Math.PI/2-(n%2?0:Math.PI/n)
+ return [W/2+r*Math.cos(a),H/2+r*Math.sin(a)]
+ })
+ F.forEach(f=>f.p=copy(points))
+ $('closeLine').checked=true
+ if(n===3 && !$('method').selectedIndex)$('method').selectedIndex=1
+ idx=F.indexOf(reference);zoom=1;dx=dy=0;render()
+}
+function remember(){
+ historyList.push({reference,closed:$('closeLine').checked,method:$('method').selectedIndex,order:F.slice(),points:copy(F.map(f=>f.p)),idx})
+ if(historyList.length>60)historyList.shift()
+}
+function back(){
+ if(playing||drag!==null||!historyList.length)return
+ const h=historyList.pop();$('closeLine').checked=h.closed;$('method').selectedIndex=h.method;F=h.order;reference=h.reference;idx=h.idx;F.forEach((f,i)=>f.p=h.points[i]);m=1;render()
+}
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.code==='KeyZ'){e.preventDefault();back()}
+})
+C.oncontextmenu=e=>e.preventDefault()
+C.onpointerdown=e=>{
+ if(playing||drag!==null||pan)return
+ const [x,y]=pos(e),p=F[idx].p,i=p.findIndex(([a,b])=>Math.hypot(x-a,y-b)<11*W/C.getBoundingClientRect().width)
+ if(e.button!==0||e.altKey||(F[idx]!==reference&&i<0)){
+ pan=[e.clientX-dx,e.clientY-dy];C.setPointerCapture(e.pointerId);return
+ }
+ remember()
+ if(i<0){drag=p.length;F.forEach(f=>f.p.push([x,y]))}else drag=i
+ C.setPointerCapture(e.pointerId);draw()
+}
+C.onpointermove=e=>{
+ if(pan){dx=e.clientX-pan[0];dy=e.clientY-pan[1];fit();return}
+ if(drag===null)return
+ const v=pos(e),old=F[idx].p[drag]
+ if(F[idx]===reference)for(const f of F)if(f!==reference&&f.p[drag].every((x,j)=>x===old[j]))f.p[drag]=v.slice()
+ F[idx].p[drag]=v;draw()
+}
+C.onlostpointercapture=()=>{drag=null;pan=null;updateOutput()}
+function perspective(f,step){
+ const cv=window.cv
+ if(!cv?.Mat)throw Error('OpenCV ещё не готов. Проверь файл opencv.js рядом с index.html.')
+ const mats=[],keep=a=>{mats.push(a);return a}
+ const invalid='Проверь точки кадра '+(F.indexOf(f)+1)+': углы должны идти по контуру и не лежать на одной прямой.'
+ try{
+ const n=T.length
+ if(n===4)for(const p of [f.p,T]){
+  const cross=p.map(([x,y],i)=>{
+   const [u,v]=p[(i+1)%4],[a,b]=p[(i+2)%4]
+   return (u-x)*(b-y)-(v-y)*(a-x)
+  })
+  if(!cross.every(v=>v*cross[0]>0)||Math.abs(cross[0]+cross[2])<200)throw Error(invalid)
+ }
+ const source=keep(cv.matFromArray(n,1,cv.CV_32FC2,f.p.flat()))
+ const target=keep(cv.matFromArray(n,1,cv.CV_32FC2,T.flat().map(x=>x/step)))
+ const matrix=keep(n===4?cv.getPerspectiveTransform(source,target):cv.findHomography(source,target,0))
+ if(matrix.empty()||!matrix.data64F.every(Number.isFinite)||Math.abs(cv.determinant(matrix))<1e-12)throw Error(invalid)
+ const src=keep(cv.imread(f.c)),dst=keep(new cv.Mat())
+ const w=Math.ceil(W/step),h=Math.ceil(H/step)
+ cv.warpPerspective(src,dst,matrix,new cv.Size(w,h),cv.INTER_LINEAR,cv.BORDER_REPLICATE)
+ const output=canvas(w,h)
+ output.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(dst.data),w,h),0,0)
+ return output
+ }catch(e){throw e instanceof Error?e:Error(invalid)}
+ finally{mats.reverse().forEach(mat=>mat.delete())}
+}
+function warp(f,step=1){
+if(!$('method').selectedIndex){
+ if(!T.length)return f.c
+ if(T.length<4)throw Error('Для перспективы нужны минимум 4 точки на эталоне.')
+ if(f===reference)return f.c
+ return perspective(f,step)
+}
+let n=T.length,P=f.p;if(n<3||JSON.stringify(P)===JSON.stringify(T))return f.c
+let mean=(p,j)=>p.reduce((s,v)=>s+v[j],0)/n,x=mean(T,0),y=mean(T,1),u=mean(P,0),v=mean(P,1),a=0,b=0,z=0
+T.forEach(([X,Y],i)=>{X-=x;Y-=y;let U=P[i][0]-u,V=P[i][1]-v;a+=X*U+Y*V;b+=X*V-Y*U;z+=X*X+Y*Y})
+a/=z||1;b/=z||1
+let ow=Math.ceil(W/step),oh=Math.ceil(H/step),out=canvas(ow,oh),g=out.getContext('2d'),src=f.c.getContext('2d').getImageData(0,0,W,H).data,dst=g.createImageData(ow,oh),data=dst.data,flex=$('method').selectedIndex===1
+let R=T.map(([X,Y],i)=>[P[i][0]-u-a*(X-x)+b*(Y-y),P[i][1]-v-b*(X-x)-a*(Y-y)])
+function map(X,Y){let dx=0,dy=0,w=0;if(flex)for(let i=0;i<n;i++){let t=1/(.001+(X-T[i][0])**2+(Y-T[i][1])**2);dx+=t*R[i][0];dy+=t*R[i][1];w+=t}
+return [u+a*(X-x)-b*(Y-y)+dx/(w||1),v+b*(X-x)+a*(Y-y)+dy/(w||1)]}
+let row=Y=>Array.from({length:136},(_,i)=>map(i*8,Y)),top=row(0),bot
+for(let Y=0;Y<H;Y+=step){if(!Y||Math.floor(Y/8)!==Math.floor((Y-step)/8)){if(Y)top=bot;bot=row(Y-Y%8+8)}let t=Y%8/8
+for(let X=0;X<W;X+=step){let i=X>>3,r=X%8/8,A=top[i],B=top[i+1],D=bot[i],E=bot[i+1],U=(A[0]*(1-r)+B[0]*r)*(1-t)+(D[0]*(1-r)+E[0]*r)*t,V=(A[1]*(1-r)+B[1]*r)*(1-t)+(D[1]*(1-r)+E[1]*r)*t
+U=Math.max(0,Math.min(W-1.001,U));V=Math.max(0,Math.min(H-1.001,V));let h=U%1,l=V%1,q=((V|0)*W+(U|0))*4,j=(Y/step*ow+X/step)*4
+for(let c=0;c<3;c++,q++)data[j+c]=(src[q]*(1-h)+src[q+4]*h)*(1-l)+(src[q+4*W]*(1-h)+src[q+4*W+4]*h)*l;data[j+3]=255}}
+g.putImageData(dst,0,0);return out}
+photos.onchange=async()=>{let arr=[];for(let file of photos.files){try{let img=await createImageBitmap(file,{imageOrientation:'from-image'});arr.push(frame(img))}catch{alert('Не удалось открыть '+file.name)}}if(arr.length){if(demo){F=[];arr.forEach(f=>f.p=[]);zoom=1;dx=dy=0};demo=false;idx=F.length;F.push(...arr);historyList=[];m=1;render()}photos.value=''}
+function download(blob,name){let link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
+function png(){let c;try{c=warp(F[idx])}catch(e){alert(e.message);return}c.toBlob(b=>download(b,'MatchCut-'+(idx+1)+'.png'))}
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+// One independently decodable AVC sample per photo. Time base: milliseconds.
+function mp4(samples,config,w,h,ms){
+ const bytes=(...a)=>Uint8Array.of(...a),str=s=>new TextEncoder().encode(s),zero=n=>new Uint8Array(n)
+ const u16=n=>bytes(n>>8,n),u32=n=>bytes(n>>>24,n>>>16,n>>>8,n)
+ const box=(name,...parts)=>new Blob([u32(8+parts.reduce((s,p)=>s+(p.size??p.byteLength),0)),str(name),...parts])
+ const full=(name,flags,...parts)=>box(name,u32(flags),...parts)
+ const mat=new Blob([u32(65536),zero(12),u32(65536),zero(12),u32(1073741824)])
+ const total=samples.length*ms,clock=new Blob([zero(8),u32(1000),u32(total)])
+ const ft=box('ftyp',str('isom'),u32(512),str('isomiso2avc1mp41'))
+ const mv=full('mvhd',0,clock,u32(65536),u16(256),zero(10),mat,zero(24),u32(2))
+ const tk=full('tkhd',7,zero(8),u32(1),zero(4),u32(total),zero(16),mat,u32(w*65536),u32(h*65536))
+ const avc=box('avc1',zero(6),u16(1),zero(16),u16(w),u16(h),u32(72<<16),u32(72<<16),zero(4),u16(1),zero(32),u16(24),u16(65535),box('avcC',config))
+ const table=box('stbl',full('stsd',0,u32(1),avc),full('stts',0,u32(1),u32(samples.length),u32(ms)),
+ full('stsc',0,u32(1),u32(1),u32(samples.length),u32(1)),full('stsz',0,u32(0),u32(samples.length),...samples.map(s=>u32(s.length))),
+ full('stco',0,u32(1),u32(ft.size+8)))
+ const minf=box('minf',full('vmhd',1,zero(8)),box('dinf',full('dref',0,u32(1),full('url ',1))),table)
+ const media=box('mdia',full('mdhd',0,clock,u16(0x55c4),zero(2)),full('hdlr',0,zero(4),str('vide'),zero(12),str('Video\0')),minf)
+ return new Blob([ft,box('mdat',...samples),box('moov',mv,box('trak',tk,media))],{type:'video/mp4'})
+}
+async function encodeMP4(ms){
+ const samples=[];let config,error
+ const encoder=new VideoEncoder({output(chunk,meta){
+  if(meta?.decoderConfig?.description)config=new Uint8Array(meta.decoderConfig.description)
+  if(chunk.type!=='key')error=Error('Ожидался ключевой кадр')
+  const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);samples.push(data)
+ },error:e=>error=e})
+ try{
+ encoder.configure({codec:'avc1.420028',width:W,height:H,bitrate:12000000,framerate:Math.max(1,1000/ms),avc:{format:'avc'},latencyMode:'realtime'})
+ for(let i=0;i<F.length;i++){
+  await showFrame(i,'MP4');if(!playing)return
+  const frame=new VideoFrame(result,{timestamp:i*ms*1000,duration:ms*1000})
+  try{encoder.encode(frame,{keyFrame:true})}finally{frame.close()}
+  await encoder.flush();if(error)throw error
+ }
+ if(!config?.length||samples.length!==F.length)throw Error('Неполные данные H.264')
+ return mp4(samples,config,W,H,ms)
+ }finally{if(encoder.state!=='closed')encoder.close()}
+}
+async function showFrame(i,label){
+ $('hint').textContent=label+' • '+(i+1)+' / '+F.length
+ await wait(5);if(!playing)return
+ const c=warp(F[i]);outCtx.fillStyle='black';outCtx.fillRect(0,0,W,H);outCtx.drawImage(c,0,0)
+ if(c!==F[i].c)c.width=0
+}
+async function checkVideo(blob){
+ const video=document.createElement('video'),url=URL.createObjectURL(blob)
+ try{await new Promise((ok,fail)=>{
+ const timer=setTimeout(()=>fail(Error('Истекло время проверки видео')),12000)
+ video.onloadeddata=()=>{clearTimeout(timer);ok()}
+ video.onerror=()=>{clearTimeout(timer);fail(Error('Не читается первый кадр'))}
+ video.muted=true;video.preload='auto';video.src=url;video.load()
+ })}finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
+}
+async function fallback(ms){
+ const frames=[]
+ for(let i=0;i<F.length;i++){
+ await showFrame(i,'Подготовка');if(!playing)return
+ const jpg=await new Promise(resolve=>result.toBlob(resolve,'image/jpeg',.98))
+ frames.push(jpg)
+ }
+ const type=['video/mp4;codecs=avc1.42E028','video/webm;codecs=vp8'].find(t=>MediaRecorder.isTypeSupported(t))
+ if(!type)throw Error('Браузер не поддерживает H.264 или VP8')
+ const stream=result.captureStream(30),parts=[]
+ let rec,err
+ try{
+ rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:12000000})
+ const done=new Promise(resolve=>{rec.onstop=resolve;rec.onerror=e=>{err=e.error||Error('Сбой записи');resolve()}})
+ rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+ for(let i=0;i<frames.length&&playing;i++){
+ const img=await createImageBitmap(frames[i])
+ if(!i)rec.start()
+ $('hint').textContent='Запись • '+(i+1)+' / '+frames.length
+ const until=performance.now()+ms
+ do{outCtx.drawImage(img,0,0);await wait(25)}while(playing&&!err&&performance.now()<until)
+ img.close();if(err)throw err
+ }
+ if(rec.state==='recording')rec.stop()
+ if(!playing)return
+ await done;if(err)throw err
+ return new Blob(parts,{type:type.split(';')[0]})
+ }finally{stream.getTracks().forEach(t=>t.stop())}
+}
+let wakePreview=null
+function stopPlayback(){
+ playing=false
+ $('stopBtn').disabled=true
+ wakePreview?.()
+}
+function holdFrame(ms){
+ return new Promise(resolve=>{
+  const timer=setTimeout(done,ms)
+  function done(){clearTimeout(timer);wakePreview=null;resolve()}
+  wakePreview=done
+ })
+}
+async function run(record){
+ if(playing||$('play').disabled)return
+
+ playing=true;prepareOutput();fit()
+ const ms=Math.round(+$('time').value*1000),controls=document.querySelectorAll('button:not(#stopBtn):enabled,input:enabled,select:enabled')
+ controls.forEach(b=>b.disabled=true);C.style.pointerEvents='none';$('stopBtn').disabled=false
+ try{
+ if(!record){
+ const frames=[]
+ for(let i=0;i<F.length&&playing;i++){
+  $('hint').textContent='Подготовка • '+(i+1)+' / '+F.length
+  await holdFrame(5)
+  if(playing)frames.push(warp(F[i]))
+ }
+ for(let i=0;playing&&frames.length;i=(i+1)%frames.length){
+  $('hint').textContent='Повтор • '+(i+1)+' / '+frames.length
+  outCtx.clearRect(0,0,W,H)
+  outCtx.drawImage(frames[i],0,0)
+  await holdFrame(ms)
+ }
+ return
+ }
+ let blob
+ try{blob=await encodeMP4(ms);if(!playing)return;await checkVideo(blob)}
+ catch(e){console.warn(e);if(!playing)return;blob=await fallback(ms);if(!playing)return;await checkVideo(blob)}
+ if(playing)download(blob,blob.type==='video/mp4'?'MatchCut.mp4':'MatchCut.webm')
+ }catch(e){if(playing)alert('Ошибка обработки: '+e.message+' Попробуй открыть index.html в Chrome или Edge.')}
+ finally{playing=false;controls.forEach(b=>b.disabled=false);C.style.pointerEvents='';$('stopBtn').disabled=true;draw()}
+}
+C.width=W;C.height=H;F=Array.from({length:6},(_,i)=>frame(sample(i)));render()
+if(window.cv?.then)window.cv.then(()=>draw())
+</script></html>
