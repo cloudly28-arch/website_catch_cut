@@ -57,14 +57,3 @@ MatchCut Studio — браузерный редактор для совмеще�
 
 Время показа одного фото — 0,1, 0,2, 0,5, 1 или 2 секунды. Например, 12 фотографий по 0,5 секунды дадут ролик длиной 6 секунд.
 
-## Публикация на GitHub Pages
-
-Для работы сайта достаточно разместить `index.html`, `opencv.js` и `OpenCV-LICENSE.txt` в корне ветки `main`. Сборка не требуется.
-
-В [настройках Pages](https://github.com/cloudly28-arch/website_catch_cut/settings/pages) выбери **Deploy from a branch → main → / (root)** и нажми **Save**.
-
-После успешной публикации сайт будет доступен по адресу [cloudly28-arch.github.io/website_catch_cut](https://cloudly28-arch.github.io/website_catch_cut/).
-
-## Технологии
-
-Интерфейс написан на HTML, CSS и JavaScript. Для отрисовки используется Canvas 2D, для коррекции перспективы — OpenCV.js, для записи видео — WebCodecs и MediaRecorder. Лицензия OpenCV приведена в [OpenCV-LICENSE.txt](OpenCV-LICENSE.txt).
